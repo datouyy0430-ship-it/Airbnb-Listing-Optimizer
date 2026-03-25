@@ -1,10 +1,66 @@
 'use client'
 
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Copy, Star, CheckCircle2 } from 'lucide-react'
 
+type OptimizationResult = {
+  titles: string[]
+  descriptions: {
+    family: string
+    couples: string
+    business: string
+  }
+  keywords: {
+    mustAdd: string[]
+    optional: string[]
+  }
+  pricingAdvice: {
+    suggestedRange: [number, number]
+    currentRating: string
+    adjustmentAdvice: string
+  }
+}
+
+type PropertyInfo = {
+  location: string
+  propertyType: string
+  bedrooms: string
+  beds: string
+  bathrooms: string
+  maxGuests: string
+  currentPrice: string
+  currency: string
+  amenities: string[]
+  highlights: string
+}
+
 export default function ResultsPage() {
+  const router = useRouter()
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [result, setResult] = useState<OptimizationResult | null>(null)
+  const [propertyInfo, setPropertyInfo] = useState<PropertyInfo | null>(null)
+  const [activeTab, setActiveTab] = useState<'family' | 'couples' | 'business'>('family')
+
+  useEffect(() => {
+    // Load data from sessionStorage
+    const resultData = sessionStorage.getItem('optimizationResult')
+    const propertyData = sessionStorage.getItem('propertyInfo')
+
+    if (resultData) {
+      setResult(JSON.parse(resultData))
+    }
+
+    if (propertyData) {
+      setPropertyInfo(JSON.parse(propertyData))
+    }
+
+    // Redirect if no data
+    if (!resultData || !propertyData) {
+      router.push('/')
+    }
+  }, [router])
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text)
@@ -12,15 +68,12 @@ export default function ResultsPage() {
     setTimeout(() => setCopiedId(null), 2000)
   }
 
-  const titles = [
-    { id: 1, text: 'Modern 2BR Apt in Downtown Bangkok near BTS', rating: 3 },
-    { id: 2, text: 'Cozy Bangkok Apartment with Netflix & Fast WiFi', rating: 3 },
-    { id: 3, text: 'Sukhumvit 2-Bedroom Apartment, Perfect for Families', rating: 2 },
-  ]
+  if (!result || !propertyInfo) {
+    return <div className="min-h-screen flex items-center justify-center">加载中...</div>
+  }
 
-  const keywords = {
-    mustAdd: ['Downtown Bangkok', 'Fast WiFi', 'Netflix'],
-    optional: ['Near BTS', 'Family-friendly', 'Air conditioning'],
+  const getCurrentPrice = () => {
+    return `${propertyInfo.currency || '$'}${propertyInfo.currentPrice}`
   }
 
   return (
@@ -47,31 +100,31 @@ export default function ResultsPage() {
               <div className="space-y-3 text-sm">
                 <div>
                   <span className="font-medium">位置：</span>
-                  <span className="text-gray-600"> Bangkok, Thailand</span>
+                  <span className="text-gray-600"> {propertyInfo.location || '未填写'}</span>
                 </div>
                 <div>
                   <span className="font-medium">房型：</span>
-                  <span className="text-gray-600"> 整套公寓</span>
+                  <span className="text-gray-600"> {propertyInfo.propertyType || '未填写'}</span>
                 </div>
                 <div>
                   <span className="font-medium">卧室：</span>
-                  <span className="text-gray-600"> 2</span>
+                  <span className="text-gray-600"> {propertyInfo.bedrooms || '0'}</span>
                 </div>
                 <div>
                   <span className="font-medium">价格：</span>
-                  <span className="text-gray-600"> $50/晚</span>
+                  <span className="text-gray-600"> {getCurrentPrice()}/晚</span>
                 </div>
               </div>
 
               <Button
                 variant="outline"
                 className="w-full mt-6"
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
               >
                 重新生成
               </Button>
             </div>
-            </div>
+          </div>
 
           {/* Right: Results */}
           <div className="lg:col-span-2 space-y-6">
@@ -81,26 +134,82 @@ export default function ResultsPage() {
                 📝 标题优化方案
               </h2>
               <div className="space-y-3">
-                {titles.map((title) => (
-                  <div key={title.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                {result.titles?.map((title, i) => (
+                  <div key={i} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div className="flex-1">
                       <div className="flex items-center">
-                        {Array(title.rating).fill(0).map((_, i) => (
-                          <Star key={i} className="w-4 h-4 text-yellow-500 fill-current" />
+                        {Array(3).fill(0).map((_, j) => (
+                          <Star key={j} className="w-4 h-4 text-yellow-500 fill-current" />
                         ))}
                       </div>
-                      <p className="text-sm text-gray-900 mt-1">{title.text}</p>
+                      <p className="text-sm text-gray-900 mt-1">{title}</p>
                     </div>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => handleCopy(title.text, `title-${title.id}`)}
+                      onClick={() => handleCopy(title, `title-${i}`)}
                     >
-                      {copiedId === `title-${title.id}` ? '已复制!' : <Copy className="w-4 h-4" />}
+                      {copiedId === `title-${i}` ? '已复制!' : <Copy className="w-4 h-4" />}
                     </Button>
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Descriptions */}
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">
+                📄 描述生成
+              </h2>
+              
+              {/* Tab Switcher */}
+              <div className="flex gap-2 mb-4">
+                <button
+                  onClick={() => setActiveTab('family')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    activeTab === 'family'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  家庭友好型
+                </button>
+                <button
+                  onClick={() => setActiveTab('couples')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    activeTab === 'couples'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  情侣浪漫型
+                </button>
+                <button
+                  onClick={() => setActiveTab('business')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    activeTab === 'business'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  商务差旅型
+                </button>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <p className="text-sm text-gray-900 leading-relaxed">
+                  {result.descriptions?.[activeTab] || '暂无描述'}
+                </p>
+              </div>
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full mt-4"
+                onClick={() => handleCopy(result.descriptions?.[activeTab] || '', 'description')}
+              >
+                {copiedId === 'description' ? '已复制!' : '复制描述'}
+              </Button>
             </div>
 
             {/* Keywords */}
@@ -114,7 +223,7 @@ export default function ResultsPage() {
                   必须添加到描述中：
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {keywords.mustAdd.map((keyword, i) => (
+                  {result.keywords?.mustAdd?.map((keyword, i) => (
                     <span
                       key={i}
                       className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm"
@@ -130,7 +239,7 @@ export default function ResultsPage() {
                   可选补充关键词：
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {keywords.optional.map((keyword, i) => (
+                  {result.keywords?.optional?.map((keyword, i) => (
                     <span
                       key={i}
                       className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm"
@@ -146,7 +255,7 @@ export default function ResultsPage() {
                 variant="outline"
                 className="w-full"
                 onClick={() => handleCopy(
-                  [...keywords.mustAdd, ...keywords.optional].join(', '),
+                  [...(result.keywords?.mustAdd || []), ...(result.keywords?.optional || [])].join(', '),
                   'keywords'
                 )}
               >
@@ -162,16 +271,27 @@ export default function ResultsPage() {
               <div className="p-4 bg-green-50 rounded-lg border border-green-200">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-gray-600">建议价格区间：</span>
-                  <span className="text-lg font-bold text-green-700">$45 - $65</span>
+                  <span className="text-lg font-bold text-green-700">
+                    {result.pricingAdvice?.suggestedRange 
+                      ? `${propertyInfo.currency || '$'}${result.pricingAdvice.suggestedRange[0]} - ${propertyInfo.currency || '$'}${result.pricingAdvice.suggestedRange[1]}`
+                      : '暂无建议'
+                    }
+                  </span>
                 </div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-sm text-gray-600">当前价格评级：</span>
-                  <span className="text-sm font-medium text-green-600 bg-green-100 px-3 py-1 rounded-full">
-                    合理
+                  <span className={`text-sm font-medium px-3 py-1 rounded-full ${
+                    result.pricingAdvice?.currentRating === 'reasonable' ? 'bg-green-100 text-green-600' :
+                    result.pricingAdvice?.currentRating === 'low' ? 'bg-yellow-100 text-yellow-600' :
+                    'bg-red-100 text-red-600'
+                  }`}>
+                    {result.pricingAdvice?.currentRating === 'reasonable' ? '合理' :
+                     result.pricingAdvice?.currentRating === 'low' ? '偏低' :
+                     result.pricingAdvice?.currentRating === 'high' ? '偏高' : '未知'}
                   </span>
                 </div>
                 <p className="text-sm text-gray-700 bg-white p-3 rounded border border-gray-200">
-                  💡 您的当前价格 $50 在合理范围内，与周边房源相比具有竞争力
+                  💡 {result.pricingAdvice?.adjustmentAdvice || '暂无建议'}
                 </p>
               </div>
             </div>
